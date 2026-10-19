@@ -5,7 +5,7 @@ Sistema **fullstack** de bolão do Campeonato Brasileiro, com ligas privadas, pa
 O projeto nasceu de uma experiência prática: durante o Brasileirão de 2025, gerenciei manualmente um bolão entre amigos em uma planilha do Google. Ao longo do campeonato surgiram problemas de controle de palpites, cálculo de pontuação, ranking por rodada e histórico de desempenho. O FutBolão transforma esse processo manual em um sistema automatizado, com regras de negócio reais e consultas analíticas sobre o desempenho dos participantes.
 
 - **Frontend publicado:** https://wiuls-projects-futbolao.vercel.app
-- **Estado:** em desenvolvimento ativo (último commit em 29/08/2026).
+- **Estado:** em desenvolvimento ativo.
 
 ---
 
