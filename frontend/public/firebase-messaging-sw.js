@@ -13,14 +13,14 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  const title = payload?.data?.title || "Bolão";
+  const title = payload?.data?.title || "FutBolão";
 
   const options = {
     body: payload?.data?.body || "",
-    icon: "/favicon.ico",
+    icon: "/icons/icon-192x192.png",
+    badge: "/icons/icon-192x192.png",
     data: payload?.data || {},
   };
 
   self.registration.showNotification(title, options);
 });
-

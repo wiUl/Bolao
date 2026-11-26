@@ -1,47 +1,46 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
 
-  --surface: #ffffff;
-  --muted: #f5f5f5;
-  --border: #dddddd;
+  --background: #020617;
+  --foreground: #f8fafc;
 
-  --disabled-text: #666666;
+  --surface: #0f172a;
+  --surface-hover: #1e293b;
+  --muted: #1e293b;
+  --border: rgba(255, 255, 255, 0.12);
+
+  --disabled-text: #64748b;
   --danger-foreground: #ffffff;
 
   /* Topbar */
-  --topbar-bg: var(--surface);
-  --topbar-border: var(--border);
-  --topbar-text: var(--foreground);
-  --topbar-muted-text: var(--disabled-text);
-  --topbar-hover-bg: var(--muted);
-  --topbar-link-hover: #2563eb; /* azul de hover (pode trocar) */
+  --topbar-bg: rgba(11, 19, 32, 0.92);
+  --topbar-border: rgba(255, 255, 255, 0.08);
+  --topbar-text: #ffffff;
+  --topbar-muted-text: #94a3b8;
+  --topbar-hover-bg: rgba(255, 255, 255, 0.06);
+  --topbar-link-hover: #10b981;
 
+  --success-bg: rgba(16, 185, 129, 0.15);
+  --success-fg: #34d399;
 
-  --success-bg: #d9f9e3;
-  --success-fg: #0f3d22;
+  --danger-bg: rgba(244, 63, 94, 0.15);
+  --danger-fg: #fb7185;
 
-  --danger-bg: #ffe0e0;
-  --danger-fg: #5a0a0a;
+  --table-head-bg: #1e293b;
+  --table-head-fg: #f8fafc;
 
-  --table-head-bg: #ffeb3b;
-  --table-head-fg: #171717;
+  --table-name-bg: rgba(16, 185, 129, 0.1);
+  --table-total-bg: #0f172a;
 
-  --table-name-bg: #d9f2d3;
-  --table-total-bg: #f7f7f7;
+  --success-text: #34d399;
+  --danger-text: #fb7185;
 
-  --success-text: #1f7a3f;
-  --danger-text: #b42318;
-  
-  color-scheme: light dark;
-
-  --pontos-5: #2ca02c; 
-  --pontos-4: #ffb000; 
-  --pontos-3: #1f77b4; 
-  --pontos-0: #d62728; 
-
+  --pontos-5: #10b981; 
+  --pontos-4: #f59e0b; 
+  --pontos-3: #3b82f6; 
+  --pontos-0: #ef4444; 
 }
 
 @theme inline {
@@ -51,55 +50,95 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-
-    --surface: #161616;
-    --muted: #222222;
-    --border: #3a3a3a;
-
-    --disabled-text: #9a9a9a;
-    --danger-foreground: #ffffff;
-
-    /* Topbar */
-    --topbar-bg: var(--surface);
-    --topbar-border: var(--border);
-    --topbar-text: var(--foreground);
-    --topbar-muted-text: var(--disabled-text);
-    --topbar-hover-bg: rgba(255,255,255,0.06);
-    --topbar-link-hover: #60a5fa;
-
-    --success-bg: #12351f;
-    --success-fg: #ededed;
-
-    --danger-bg: #3a1414;
-    --danger-fg: #ededed;
-
-    --table-head-bg: #5b5200;
-    --table-head-fg: #ededed;
-
-    --table-name-bg: #103019;
-    --table-total-bg: #1e1e1e;
-
-    --success-text: #63d28b;
-    --danger-text: #ff6b6b;
-
-    --pontos-5: #3bdc6f;
-    --pontos-4: #ffd166;
-    --pontos-3: #4dabf7;
-    --pontos-0: #ff6b6b;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* Adicione estas animações ao seu arquivo globals.css */
+/* Correções globais para formulários e botões em tema escuro */
+input, select, textarea {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #64748b !important;
+}
+
+select option {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+}
+
+button {
+  color: #f8fafc;
+}
+
+/* Botões com inline style background: var(--surface) */
+button[style*="var(--surface)"],
+button[style*="--surface"] {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+button[style*="var(--surface)"]:hover:not(:disabled),
+button[style*="--surface"]:hover:not(:disabled) {
+  background-color: #334155 !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+/* Botões desabilitados ou muted */
+button[style*="var(--muted)"],
+button[style*="--muted"] {
+  background-color: rgba(30, 41, 59, 0.5) !important;
+  color: #64748b !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+button:disabled,
+button[disabled] {
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
+}
+
+/* Botões de perigo / deletar / remover */
+button[style*="#f3c2c2"],
+button[style*="rgb(243, 194, 194)"] {
+  background-color: rgba(244, 63, 94, 0.15) !important;
+  color: #fb7185 !important;
+  border-color: rgba(244, 63, 94, 0.3) !important;
+}
+
+button[style*="#f3c2c2"]:hover:not(:disabled),
+button[style*="rgb(243, 194, 194)"]:hover:not(:disabled) {
+  background-color: rgba(244, 63, 94, 0.25) !important;
+  color: #ffffff !important;
+  border-color: rgba(244, 63, 94, 0.5) !important;
+}
+
+/* Bordas claras legadas (#ddd e #eee) em containers e seções */
+[style*="border: 1px solid #ddd"],
+[style*="border: 1px solid #eee"],
+[style*="border:1px solid #ddd"],
+[style*="border:1px solid #eee"],
+[style*="borderBottom: 1px solid #eee"],
+[style*="border-bottom: 1px solid #eee"],
+[style*="borderBottom: 1px solid #f3f3f3"],
+[style*="border-bottom: 1px solid #f3f3f3"],
+[style*="border-color: #ddd"],
+[style*="borderColor: #ddd"] {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Linha da tabela com destaque do usuário */
+[style*="#fafafa"],
+[style*="rgb(250, 250, 250)"] {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+  color: #34d399 !important;
+}
 
 @keyframes slideInRight {
   from {
@@ -123,15 +162,12 @@ body {
   }
 }
 
-/* Estilo hover para o botão de fechar do toast */
 button[aria-label="Fechar"]:hover {
   opacity: 1 !important;
   transform: scale(1.1);
 }
 
-/* Responsividade do toast para mobile */
 @media (max-width: 768px) {
-  /* O toast ocupa mais espaço em mobile */
   div[style*="position: fixed"][style*="top: 20"] {
     top: 10px !important;
     right: 10px !important;
