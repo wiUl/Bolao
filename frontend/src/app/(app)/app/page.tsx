@@ -42,7 +42,12 @@ export default function DashboardPage() {
         const data = await listarMinhasLigas();
         if (!alive) return;
         setLigas(data);
-        if (data.length > 0) {
+        const ativas = data.filter(
+          (l) => l.temporada_status !== "finalizada" && l.temporada_status !== "encerrada"
+        );
+        if (ativas.length > 0) {
+          setSelectedLigaId(ativas[0].id);
+        } else if (data.length > 0) {
           setSelectedLigaId(data[0].id);
         }
       } catch (err: any) {
@@ -61,10 +66,23 @@ export default function DashboardPage() {
     return () => { alive = false; };
   }, []);
 
-  // Liga atualmente selecionada
+  // Ligas ativas (desconsidera ligas de temporadas finalizadas ou encerradas)
+  const ligasAtivas = useMemo(() => {
+    return ligas.filter(
+      (l) => l.temporada_status !== "finalizada" && l.temporada_status !== "encerrada"
+    );
+  }, [ligas]);
+
+  // Liga selecionada: prioriza sempre as ligas ativas
   const selectedLiga = useMemo(() => {
-    return ligas.find((l) => l.id === selectedLigaId) || ligas[0] || null;
-  }, [ligas, selectedLigaId]);
+    if (selectedLigaId) {
+      const encontradaAtiva = ligasAtivas.find((l) => l.id === selectedLigaId);
+      if (encontradaAtiva) return encontradaAtiva;
+      const encontradaGeral = ligas.find((l) => l.id === selectedLigaId);
+      if (encontradaGeral) return encontradaGeral;
+    }
+    return ligasAtivas[0] || ligas[0] || null;
+  }, [ligas, ligasAtivas, selectedLigaId]);
 
   // 2. Carrega rodada atual, jogos e palpites da liga selecionada
   useEffect(() => {
@@ -75,7 +93,6 @@ export default function DashboardPage() {
       try {
         setLoadingRodada(true);
 
-        // Busca info de rodadas e ranking da liga selecionada
         const [infoRodadas, rankingData] = await Promise.all([
           selectedLiga.temporada_id ? getInfoRodadas(selectedLiga.temporada_id).catch(() => null) : null,
           getRankingGeral(selectedLiga.id).catch(() => []),
@@ -88,7 +105,6 @@ export default function DashboardPage() {
         const targetRodada = infoRodadas?.rodada_atual || infoRodadas?.default_rodada || 1;
         setRodadaAtual(targetRodada);
 
-        // Busca jogos e palpites daquela rodada
         const [jogosData, palpitesData] = await Promise.all([
           selectedLiga.temporada_id
             ? listarJogos({ temporada_id: selectedLiga.temporada_id, rodada: targetRodada }).catch(() => [])
@@ -110,7 +126,6 @@ export default function DashboardPage() {
     return () => { alive = false; };
   }, [selectedLiga]);
 
-  // Mapeamento de palpites por jogo_id para acesso O(1)
   const palpitesMap = useMemo(() => {
     const map = new Map<number, MeuPalpiteRodadaItem>();
     for (const p of palpitesRodada) {
@@ -119,7 +134,6 @@ export default function DashboardPage() {
     return map;
   }, [palpitesRodada]);
 
-  // Dados do usuário na liga selecionada (posição, pontos, etc.)
   const estatisticasUsuario = useMemo(() => {
     if (!rankingLiga.length || !user?.nome) return null;
     const idx = rankingLiga.findIndex(
@@ -133,7 +147,6 @@ export default function DashboardPage() {
     };
   }, [rankingLiga, user?.nome]);
 
-  // Partidas pendentes de palpite (que ainda não começaram e usuário não palpitou)
   const partidasSemPalpite = useMemo(() => {
     const now = new Date();
     return jogosRodada.filter((jogo) => {
@@ -144,13 +157,6 @@ export default function DashboardPage() {
       return semPalpite && naoComecou && naoFinalizado;
     });
   }, [jogosRodada, palpitesMap]);
-
-  // Partidas já finalizadas com pontuação do usuário
-  const ultimosResultados = useMemo(() => {
-    return palpitesRodada.filter(
-      (p) => p.status === "finalizado" && p.placar_real_casa !== null && p.placar_real_fora !== null
-    );
-  }, [palpitesRodada]);
 
   function copiarCodigo(codigo: string) {
     if (navigator?.clipboard) {
@@ -163,65 +169,61 @@ export default function DashboardPage() {
   function getEscudoSrc(time: { escudo_url?: string | null; sigla?: string | null }) {
     if (time?.escudo_url) return time.escudo_url;
     if (time?.sigla) return `/escudos/${time.sigla.toUpperCase()}.png`;
-    return "/apple-touch-icon.png";
+    return "/icons/futbolao-logo-icone-app.png";
   }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-16">
-      {/* ── Banner Superior Hero ── */}
+      {/* Banner Superior Hero */}
       <section className="relative overflow-hidden border-b border-white/5 bg-gradient-to-b from-slate-900 via-slate-900/80 to-slate-950 pt-8 pb-10 px-4 sm:px-6 lg:px-8">
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-10 left-10 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-7xl mx-auto relative z-10">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            {/* Boas-vindas */}
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold tracking-wide uppercase">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Temporada Ativa 2026
+                Temporada Ativa
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white">
-                Fala, {user?.nome?.split(" ")[0] || "Palpitador"}! ⚽
+                Fala, {user?.nome?.split(" ")[0] || "Palpitador"}!
               </h1>
               <p className="text-sm sm:text-base text-slate-400 max-w-xl">
                 Dispute o topo das suas ligas, envie seus palpites antes do apito inicial e crava o placar.
               </p>
             </div>
 
-            {/* Ações Rápidas de Topo */}
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/app/ligas"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/10 text-sm font-semibold transition-all hover:border-emerald-500/40 shadow-sm"
               >
-                <span>🏆</span> Minhas Ligas ({ligas.length})
+                Minhas Ligas ({ligas.length})
               </Link>
               <Link
                 href="/app/ligas"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 text-sm font-bold shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
               >
-                <span>➕</span> Criar / Entrar
+                Criar ou Entrar
               </Link>
             </div>
           </div>
 
-          {/* ── Métricas Rápidas (KPIs) ── */}
+          {/* Métricas Rápidas (KPIs) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-8">
-            {/* Card 1: Ligas */}
             <div className="bg-slate-900/80 border border-white/5 rounded-2xl p-4 sm:p-5 relative overflow-hidden">
               <div className="text-xs font-medium text-slate-400 uppercase tracking-wider">
                 Ligas Ativas
               </div>
               <div className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
-                {loading ? "-" : ligas.length}
+                {loading ? "-" : ligasAtivas.length}
               </div>
               <div className="text-xs text-slate-500 mt-1 truncate">
-                {ligas.length > 0 ? "Participando ativamente" : "Nenhuma liga ainda"}
+                {ligasAtivas.length > 0 ? `${ligasAtivas.length} em andamento` : "Nenhuma liga ativa"}
               </div>
             </div>
 
-            {/* Card 2: Posição */}
             <div className="bg-slate-900/80 border border-white/5 rounded-2xl p-4 sm:p-5 relative overflow-hidden">
               <div className="text-xs font-medium text-slate-400 uppercase tracking-wider">
                 Sua Posição
@@ -239,7 +241,6 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Card 3: Pontos */}
             <div className="bg-slate-900/80 border border-white/5 rounded-2xl p-4 sm:p-5 relative overflow-hidden">
               <div className="text-xs font-medium text-slate-400 uppercase tracking-wider">
                 Pontos na Liga
@@ -252,7 +253,6 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Card 4: Palpites Pendentes */}
             <div className={`border rounded-2xl p-4 sm:p-5 relative overflow-hidden transition-all ${
               partidasSemPalpite.length > 0
                 ? "bg-amber-950/20 border-amber-500/30"
@@ -267,26 +267,25 @@ export default function DashboardPage() {
                 {loading || loadingRodada ? "-" : partidasSemPalpite.length}
               </div>
               <div className="text-xs text-slate-400 mt-1 truncate">
-                {partidasSemPalpite.length > 0 ? `Rodada ${rodadaAtual} precisa de atenção` : "Tudo palpitado nesta rodada!"}
+                {partidasSemPalpite.length > 0 ? `Rodada ${rodadaAtual} precisa de atenção` : "Tudo palpitado nesta rodada"}
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── Conteúdo Principal ── */}
+      {/* Conteúdo Principal */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-10">
-        {/* Caso não tenha ligas: Empty State acolhedor */}
         {!loading && ligas.length === 0 && (
           <section className="bg-gradient-to-br from-slate-900 via-slate-900/90 to-slate-950 border border-emerald-500/20 rounded-3xl p-8 sm:p-12 text-center max-w-2xl mx-auto shadow-2xl shadow-emerald-500/5">
             <div className="w-20 h-20 mx-auto rounded-2xl bg-slate-800/80 border border-emerald-500/40 p-3 shadow-inner flex items-center justify-center mb-6">
-              <img src="/apple-touch-icon.png" alt="FutBolão" className="w-14 h-14 object-contain" />
+              <img src="/icons/futbolao-logo-icone-app.png" alt="FutBolão" className="w-14 h-14 object-contain" />
             </div>
             <h2 className="text-2xl font-bold text-white tracking-tight">
               Você ainda não está em nenhuma liga
             </h2>
             <p className="text-slate-400 text-sm sm:text-base mt-2 max-w-md mx-auto">
-              O FutBolão ganha vida quando você disputa com amigos. Crie sua própria liga privada ou entre em uma com o código de convite!
+              O FutBolão ganha vida quando você disputa com amigos. Crie sua própria liga privada ou entre em uma com o código de convite.
             </p>
             <div className="flex flex-wrap justify-center gap-4 mt-8">
               <Link
@@ -305,16 +304,15 @@ export default function DashboardPage() {
           </section>
         )}
 
-        {/* Caso tenha ligas: Seletor de Liga + Seção de Jogos */}
         {ligas.length > 0 && (
           <>
-            {/* Barra seletora de liga caso o usuário participe de mais de 1 */}
-            {ligas.length > 1 && (
+            {/* Seletor de Liga Ativa: filtra e exibe APENAS ligas ativas */}
+            {ligasAtivas.length > 0 ? (
               <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-none">
                 <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider shrink-0">
                   Liga Ativa:
                 </span>
-                {ligas.map((liga) => {
+                {ligasAtivas.map((liga) => {
                   const isSelected = liga.id === selectedLiga?.id;
                   return (
                     <button
@@ -331,14 +329,18 @@ export default function DashboardPage() {
                   );
                 })}
               </div>
+            ) : (
+              <div className="p-4 rounded-xl bg-slate-900/60 border border-white/5 text-slate-400 text-xs">
+                Todas as suas ligas anteriores estão encerradas.
+              </div>
             )}
 
-            {/* ── SEÇÃO HERO: Partidas da Rodada & Palpites ── */}
+            {/* Partidas da Rodada */}
             <section className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-3">
                 <div>
                   <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                    <span>⚽</span> Jogos da Rodada {rodadaAtual}
+                    Jogos da Rodada {rodadaAtual}
                     {selectedLiga && (
                       <span className="text-xs font-normal text-slate-400">
                         ({selectedLiga.nome})
@@ -355,23 +357,19 @@ export default function DashboardPage() {
                     href={`/app/ligas/${selectedLiga.id}/palpites?rodada=${rodadaAtual}`}
                     className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 self-start sm:self-auto transition-colors"
                   >
-                    Abrir tela completa de palpites →
+                    Abrir tela completa de palpites &rarr;
                   </Link>
                 )}
               </div>
 
-              {/* Alerta de palpites pendentes */}
               {partidasSemPalpite.length > 0 && (
                 <div className="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xl">⏰</span>
-                    <div>
-                      <div className="text-sm font-bold text-amber-300">
-                        Você tem {partidasSemPalpite.length} {partidasSemPalpite.length === 1 ? "jogo" : "jogos"} sem palpite nesta rodada!
-                      </div>
-                      <div className="text-xs text-amber-300/70">
-                        Envie seus palpites antes do início das partidas para não zerar na rodada.
-                      </div>
+                  <div>
+                    <div className="text-sm font-bold text-amber-300">
+                      Você tem {partidasSemPalpite.length} {partidasSemPalpite.length === 1 ? "jogo" : "jogos"} sem palpite nesta rodada!
+                    </div>
+                    <div className="text-xs text-amber-300/70">
+                      Envie seus palpites antes do início das partidas para não zerar na rodada.
                     </div>
                   </div>
                   {selectedLiga && (
@@ -385,7 +383,6 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {/* Lista de Partidas em Grid */}
               {loadingRodada ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {[1, 2, 3, 4].map((i) => (
@@ -414,10 +411,9 @@ export default function DashboardPage() {
                             : "border-white/5 hover:border-white/10"
                         }`}
                       >
-                        {/* Cabeçalho do Card: Data / Status */}
                         <div className="flex items-center justify-between text-xs text-slate-400 mb-3">
                           <span className="font-medium">
-                            📅 {formatDateTimeSP(jogo.data_hora)}
+                            {formatDateTimeSP(jogo.data_hora)}
                           </span>
                           <div>
                             {finalizado ? (
@@ -436,9 +432,7 @@ export default function DashboardPage() {
                           </div>
                         </div>
 
-                        {/* Confronto dos Times */}
                         <div className="flex items-center justify-between gap-2 my-2">
-                          {/* Time Mandante */}
                           <div className="flex items-center gap-3 flex-1 min-w-0">
                             <div className="w-9 h-9 rounded-full bg-slate-800/80 p-1 flex items-center justify-center shrink-0 border border-white/5">
                               <img
@@ -446,7 +440,7 @@ export default function DashboardPage() {
                                 alt={jogo.time_casa?.nome || "Time Casa"}
                                 className="w-7 h-7 object-contain"
                                 onError={(e) => {
-                                  (e.currentTarget as HTMLImageElement).src = "/apple-touch-icon.png";
+                                  (e.currentTarget as HTMLImageElement).src = "/icons/futbolao-logo-icone-app.png";
                                 }}
                               />
                             </div>
@@ -455,7 +449,6 @@ export default function DashboardPage() {
                             </span>
                           </div>
 
-                          {/* Placar Real (se jogo finalizado ou ao vivo) */}
                           <div className="px-3 py-1 bg-slate-950/80 rounded-xl border border-white/5 text-center shrink-0 min-w-[64px]">
                             <span className="text-base sm:text-lg font-extrabold text-white tracking-wider">
                               {jogo.gols_casa !== null ? jogo.gols_casa : "-"}{" "}
@@ -464,7 +457,6 @@ export default function DashboardPage() {
                             </span>
                           </div>
 
-                          {/* Time Visitante */}
                           <div className="flex items-center justify-end gap-3 flex-1 min-w-0 text-right">
                             <span className="font-bold text-sm sm:text-base text-white truncate">
                               {jogo.time_fora?.nome || "Fora"}
@@ -475,14 +467,13 @@ export default function DashboardPage() {
                                 alt={jogo.time_fora?.nome || "Time Fora"}
                                 className="w-7 h-7 object-contain"
                                 onError={(e) => {
-                                  (e.currentTarget as HTMLImageElement).src = "/apple-touch-icon.png";
+                                  (e.currentTarget as HTMLImageElement).src = "/icons/futbolao-logo-icone-app.png";
                                 }}
                               />
                             </div>
                           </div>
                         </div>
 
-                        {/* Rodapé do Card: Palpite do Usuário */}
                         <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs">
                           {temPalpite ? (
                             <div className="flex items-center gap-2">
@@ -502,8 +493,8 @@ export default function DashboardPage() {
                               )}
                             </div>
                           ) : (
-                            <div className="flex items-center gap-1.5 text-amber-400 font-medium">
-                              <span>⚠️</span> Nenhum palpite enviado
+                            <div className="text-amber-400 font-medium">
+                              Nenhum palpite enviado
                             </div>
                           )}
 
@@ -527,12 +518,12 @@ export default function DashboardPage() {
               )}
             </section>
 
-            {/* ── SEÇÃO: Suas Ligas Privadas ── */}
+            {/* Suas Ligas */}
             <section className="space-y-4">
               <div className="flex items-center justify-between border-b border-white/5 pb-3">
                 <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                    <span>🏆</span> Suas Ligas
+                  <h2 className="text-lg sm:text-xl font-bold text-white">
+                    Suas Ligas
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
                     Acesse a classificação geral, ranking por rodada e convide novos amigos.
@@ -543,12 +534,13 @@ export default function DashboardPage() {
                   href="/app/ligas"
                   className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
                 >
-                  Gerenciar ligas →
+                  Gerenciar ligas &rarr;
                 </Link>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {ligas.map((liga) => {
+                  const isEncerrada = liga.temporada_status === "finalizada" || liga.temporada_status === "encerrada";
                   return (
                     <div
                       key={liga.id}
@@ -565,12 +557,15 @@ export default function DashboardPage() {
                               {liga.temporada_ano ? `· ${liga.temporada_ano}` : ""}
                             </span>
                           </div>
-                          <span className="px-2 py-0.5 rounded-full bg-slate-800 text-[11px] text-slate-300 font-medium shrink-0">
-                            Privada
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
+                            isEncerrada
+                              ? "bg-slate-800 text-slate-400"
+                              : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                          }`}>
+                            {isEncerrada ? "Encerrada" : "Ativa"}
                           </span>
                         </div>
 
-                        {/* Código de Convite */}
                         <div className="mt-4 p-2.5 bg-slate-950/60 rounded-xl border border-white/5 flex items-center justify-between gap-2">
                           <div className="text-xs text-slate-400 truncate">
                             Código: <span className="font-mono font-bold text-slate-200">{liga.codigo_convite}</span>
@@ -580,12 +575,11 @@ export default function DashboardPage() {
                             onClick={() => copiarCodigo(liga.codigo_convite)}
                             className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 shrink-0"
                           >
-                            {copiedCode === liga.codigo_convite ? "Copiado! ✓" : "Copiar"}
+                            {copiedCode === liga.codigo_convite ? "Copiado!" : "Copiar"}
                           </button>
                         </div>
                       </div>
 
-                      {/* Ações da Liga */}
                       <div className="grid grid-cols-2 gap-2 mt-5 pt-4 border-t border-white/5">
                         <Link
                           href={`/app/ligas/${liga.id}/ranking`}
@@ -608,26 +602,23 @@ export default function DashboardPage() {
           </>
         )}
 
-        {/* ── Regras de Pontuação (Accordion retrátil) ── */}
+        {/* Regras de Pontuação */}
         <section className="bg-slate-900/60 border border-white/5 rounded-2xl overflow-hidden transition-all">
           <button
             type="button"
             onClick={() => setRegrasOpen(!regrasOpen)}
             className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-white/5 transition-colors"
           >
-            <div className="flex items-center gap-3">
-              <span className="text-lg">📋</span>
-              <div>
-                <h3 className="text-sm font-bold text-white">
-                  Critérios de Pontuação e Regras Oficiais
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Como os pontos são calculados após o apito final
-                </p>
-              </div>
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                Critérios de Pontuação e Regras Oficiais
+              </h3>
+              <p className="text-xs text-slate-400">
+                Como os pontos são calculados após o apito final
+              </p>
             </div>
             <span className="text-xs font-bold text-emerald-400">
-              {regrasOpen ? "Recolher ▲" : "Visualizar ▼"}
+              {regrasOpen ? "Recolher" : "Visualizar"}
             </span>
           </button>
 
@@ -652,7 +643,7 @@ export default function DashboardPage() {
 
                 <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-blue-400">Vencedor / Empate</span>
+                    <span className="font-bold text-blue-400">Vencedor ou Empate</span>
                     <span className="px-2 py-0.5 rounded-full bg-blue-500 text-white font-extrabold text-xs">3 pts</span>
                   </div>
                   <p className="text-[11px] text-slate-400">Ex: Palpite 2x0 · Jogo 1x0</p>
@@ -676,11 +667,11 @@ export default function DashboardPage() {
           )}
         </section>
 
-        {/* ── Painel de Acesso Rápido Admin ── */}
+        {/* Painel de Acesso Rápido Admin */}
         {isAdmin(user) && (
           <section className="bg-slate-900/40 border border-amber-500/20 rounded-2xl p-5 space-y-3">
-            <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
-              <span>🛡️</span> Atalhos Administrativos
+            <div className="text-amber-400 font-bold text-sm">
+              Atalhos Administrativos
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
               {[

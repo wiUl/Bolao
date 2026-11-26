@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import "@/app/globals.css";
+import "./globals.css";
 import { AuthProvider } from "@/app/auth/AuthContext";
 
 const geistSans = Geist({
@@ -14,29 +14,34 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FutBolão - Bolão de Futebol & Ligas Privadas",
-  description: "Palpite nos jogos do Brasileirão, dispute em ligas privadas com seus amigos e suba no ranking!",
+  title: "FutBolão",
+  description: "Crie ligas e dê seus palpites",
+  appleWebApp: {
+    capable: true,
+    title: "FutBolão",
+    statusBarStyle: "default",
+  },
   icons: {
     icon: [
       { url: "/favicon.ico" },
-      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16x16.ico", sizes: "16x16" },
+      { url: "/favicon-32x32.ico", sizes: "32x32" },
     ],
-    apple: "/apple-touch-icon.png",
+    apple: [
+      { url: "/icons/futbolao-logo-icone-app.png", sizes: "180x180", type: "image/png" },
+    ],
   },
   openGraph: {
-    title: "FutBolão - Bolão de Futebol & Ligas Privadas",
-    description: "Palpite nos jogos do Brasileirão, dispute em ligas com seus amigos e suba no ranking!",
+    title: "FutBolão",
+    description: "Crie ligas e dê seus palpites",
     images: [
       {
-        url: "/og-image.png",
+        url: "/icons/futbolao-logo-card OpenGraph.png",
         width: 1200,
         height: 630,
         alt: "FutBolão",
       },
     ],
-    locale: "pt_BR",
-    type: "website",
   },
 };
 
