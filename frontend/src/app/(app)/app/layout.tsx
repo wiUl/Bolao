@@ -1,56 +1,16 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "@/app/globals.css";
-import { AuthProvider } from "@/app/auth/AuthContext";
+"use client";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+import React from "react";
+import { RequireAuth } from "@/app/auth/RequireAuth";
+import { Topbar } from "@/app/components/Topbar";
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-export const metadata: Metadata = {
-  title: "FutBolão",
-  description: "Crie ligas e dê seus palpites",
-  appleWebApp: {
-    capable: true,
-    title: "FutBolão",
-    statusBarStyle: "default",
-  },
-  icons: {
-    icon: [
-      { url: "/favicon.ico" },
-      { url: "/favicon-16x16.ico", sizes: "16x16" },
-      { url: "/favicon-32x32.ico", sizes: "32x32" },
-    ],
-    apple: [
-      { url: "/icons/futbolao-logo-icone-app.png", sizes: "180x180", type: "image/png" },
-    ],
-  },
-  openGraph: {
-    title: "FutBolão",
-    description: "Crie ligas e dê seus palpites",
-    images: [
-      {
-        url: "/icons/futbolao-logo-card OpenGraph.png",
-        width: 1200,
-        height: 630,
-        alt: "FutBolão",
-      },
-    ],
-  },
-};
-
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <AuthProvider>{children}</AuthProvider>
-      </body>
-    </html>
+    <RequireAuth>
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+        <Topbar homeHref="/app" />
+        <main className="flex-1">{children}</main>
+      </div>
+    </RequireAuth>
   );
 }

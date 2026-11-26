@@ -40,7 +40,7 @@ export function Topbar({ homeHref = "/app" }: { homeHref?: string }) {
           >
             <div className="relative w-9 h-9 flex items-center justify-center rounded-lg bg-slate-900 border border-emerald-500/30 shadow-sm shadow-emerald-500/10 group-hover:border-emerald-500/60 transition-colors overflow-hidden">
               <img
-                src="/apple-touch-icon.png"
+                src="/icons/futbolao-logo-icone-app.png"
                 alt="Escudo FutBolão"
                 className="w-7 h-7 object-contain"
               />
