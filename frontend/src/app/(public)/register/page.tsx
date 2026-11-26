@@ -17,19 +17,22 @@ export default function RegisterPage() {
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  async function handleRegister() {
+  async function handleRegister(e: React.FormEvent) {
+    e.preventDefault();
     setMsg(null);
     setLoading(true);
     setSuccess(false);
 
     try {
-      await registerUser({ nome, email_login: login, senha });
+      await registerUser({
+        nome: nome.trim(),
+        email_login: login.trim(),
+        senha,
+      });
 
       setSuccess(true);
-      setMsg("Cadastro realizado com sucesso! Agora você já pode entrar.");
+      setMsg("Cadastro realizado com sucesso! Sua conta está pronta para palpitar.");
       setLoading(false);
-
-      // opcional: limpar campos após sucesso
       setNome("");
       setLogin("");
       setSenha("");
@@ -42,85 +45,116 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthCard title="Cadastrar">
-      {/* Se deu sucesso, mostramos uma "tela de sucesso" no mesmo card */}
+    <AuthCard
+      title="Crie sua conta"
+      subtitle="Cadastre-se gratuitamente e dispute bolões com sua galera"
+    >
       {success ? (
-        <div style={{ display: "grid", gap: 12 }}>
-          {msg && <p style={{ margin: 0 }}>{msg}</p>}
+        <div className="space-y-4 text-center py-2">
+          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm font-medium">
+            {msg}
+          </div>
 
           <button
             type="button"
             onClick={() => router.push("/login")}
-            style={{
-              padding: 10,
-              borderRadius: 8,
-              border: "1px solid #ccc",
-              cursor: "pointer",
-            }}
+            className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
           >
-            Ir para login
+            Ir para o Login
           </button>
 
-          <p style={{ margin: 0 }}>
-            Já tem conta? <Link href="/login">Entrar</Link>
+          <p className="text-xs text-slate-400 pt-2">
+            Já tem conta?{" "}
+            <Link
+              href="/login"
+              className="font-bold text-emerald-400 hover:text-emerald-300 transition-colors"
+            >
+              Entrar
+            </Link>
           </p>
         </div>
       ) : (
         <>
-          {/* Formulário normal */}
-          <form
-            onSubmit={(e) => e.preventDefault()}
-            style={{ display: "grid", gap: 12 }}
-          >
-            <label style={{ display: "grid", gap: 6 }}>
-              <span>Nome</span>
+          <form onSubmit={handleRegister} className="space-y-4">
+            {msg && (
+              <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs text-center font-medium">
+                {msg}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Nome completo
+              </label>
               <input
+                type="text"
+                required
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
-                style={{ padding: 10, borderRadius: 8, border: "1px solid #ccc" }}
+                placeholder="Ex: Carlos Silva"
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
               />
-            </label>
+            </div>
 
-            <label style={{ display: "grid", gap: 6 }}>
-              <span>Usuário ou email</span>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Usuário ou email
+              </label>
               <input
+                type="text"
+                required
+                autoCapitalize="none"
+                autoCorrect="off"
                 value={login}
                 onChange={(e) => setLogin(e.target.value)}
-                style={{ padding: 10, borderRadius: 8, border: "1px solid #ccc" }}
+                placeholder="seu_usuario ou email@exemplo.com"
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
               />
-            </label>
+            </div>
 
-            <label style={{ display: "grid", gap: 6 }}>
-              <span>Senha</span>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Senha
+              </label>
               <input
                 type="password"
+                required
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                style={{ padding: 10, borderRadius: 8, border: "1px solid #ccc" }}
+                placeholder="Mínimo de 6 caracteres"
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
               />
-            </label>
+            </div>
 
             <button
-              type="button"
-              onClick={handleRegister}
+              type="submit"
               disabled={loading}
-              style={{
-                padding: 10,
-                borderRadius: 8,
-                border: "1px solid #ccc",
-                cursor: "pointer",
-                opacity: loading ? 0.7 : 1,
-              }}
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer mt-2"
             >
-              {loading ? "Cadastrando..." : "Criar conta"}
+              {loading ? "Cadastrando..." : "Criar Conta Gratuita"}
             </button>
-
-            {msg && <p style={{ margin: 0 }}>{msg}</p>}
           </form>
 
-          <p style={{ marginTop: 12 }}>
-            Já tem conta? <Link href="/login">Entrar</Link>
-          </p>
+          <div className="mt-6 pt-5 border-t border-white/5 text-center space-y-2">
+            <p className="text-xs text-slate-400">
+              Já possui cadastro?{" "}
+              <Link
+                href="/login"
+                className="font-bold text-emerald-400 hover:text-emerald-300 transition-colors"
+              >
+                Entrar
+              </Link>
+            </p>
+
+            <div>
+              <Link
+                href="/"
+                className="text-[11px] text-slate-500 hover:text-slate-300 transition-colors"
+              >
+                ← Voltar para o início
+              </Link>
+            </div>
+          </div>
         </>
       )}
     </AuthCard>
