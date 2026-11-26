@@ -4,12 +4,12 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "FutBolão",
     short_name: "FutBolão",
-    description: "Crie ligas e dê seus palpites",
-    start_url: "/",
+    description: "Plataforma de bolões de futebol. Palpite, dispute com amigos e lidere o ranking!",
+    start_url: "/app",
     scope: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#ffffff",
+    background_color: "#0B1320",
+    theme_color: "#10B981",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
