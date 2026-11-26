@@ -538,10 +538,13 @@ export default function DashboardPage() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {ligas.map((liga) => {
-                  const isEncerrada = liga.temporada_status === "finalizada" || liga.temporada_status === "encerrada";
-                  return (
+              {ligasAtivas.length === 0 ? (
+                <div className="rounded-2xl border border-white/5 bg-slate-900/40 p-6 text-center text-sm text-slate-400">
+                  Nenhuma liga ativa no momento.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {ligasAtivas.map((liga) => (
                     <div
                       key={liga.id}
                       className="bg-slate-900/80 border border-white/5 hover:border-emerald-500/30 rounded-2xl p-5 flex flex-col justify-between transition-all group shadow-sm"
@@ -557,12 +560,8 @@ export default function DashboardPage() {
                               {liga.temporada_ano ? `· ${liga.temporada_ano}` : ""}
                             </span>
                           </div>
-                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
-                            isEncerrada
-                              ? "bg-slate-800 text-slate-400"
-                              : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                          }`}>
-                            {isEncerrada ? "Encerrada" : "Ativa"}
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            Ativa
                           </span>
                         </div>
 
@@ -595,9 +594,9 @@ export default function DashboardPage() {
                         </Link>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              )}
             </section>
           </>
         )}
