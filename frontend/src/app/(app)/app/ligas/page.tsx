@@ -137,12 +137,7 @@ export default function LigasPage() {
     setLoading(true);
 
     try {
-      const [temps, minhas] = await Promise.all([
-        listarTemporadas(),
-        listarMinhasLigas(),
-      ]);
-
-      setTemporadas(temps);
+      const minhas = await listarMinhasLigas();
       setLigas(minhas);
     } catch (e: any) {
       setErr(extractApiErrorMessage(e));
@@ -213,211 +208,283 @@ export default function LigasPage() {
     }
   }
 
+  const contagem = useMemo(() => {
+    const encerradas = ligas.filter((l) => l.temporada_status === "finalizada").length;
+    return { todas: ligas.length, ativas: ligas.length - encerradas, encerradas };
+  }, [ligas]);
+
+  const [copiado, setCopiado] = useState<string | null>(null);
+
+  function copiarCodigo(e: React.MouseEvent, codigo: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!navigator?.clipboard) return;
+    navigator.clipboard.writeText(codigo);
+    setCopiado(codigo);
+    setTimeout(() => setCopiado(null), 2000);
+  }
+
+  const filtros: { valor: "" | "ativa" | "encerrada"; label: string; total: number }[] = [
+    { valor: "", label: "Todas", total: contagem.todas },
+    { valor: "ativa", label: "Ativas", total: contagem.ativas },
+    { valor: "encerrada", label: "Encerradas", total: contagem.encerradas },
+  ];
+
   return (
-    <main style={{ padding: 24, maxWidth: 900, margin: "0 auto" }}>
-      <section style={sectionStyle}> 
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ marginTop: 0, fontWeight: 600 }}>Minhas Ligas</h1>
-        <Link href="/app" style={{ textDecoration: "none" , fontWeight: 600}}>
-          Voltar
-        </Link>
-      </div>
-
-      <p style={{ marginTop: 0 }}>
-        Aqui você vê as ligas que participa, cria novas ligas e entra por convite.
-      </p>
-      </section> 
-
-      {err ? (
-        <div style={alertStyle("error")}>
-          <strong>Erro:</strong> {err}
-        </div>
-      ) : null}
-
-      {msg ? (
-        <div style={alertStyle("success")} role="status" aria-live="polite">
-          <strong>Ok:</strong> {msg}
-        </div>
-      ) : null}
-
-      {/* Ações */}
-      <section style={sectionStyle}>
-        <h2 style={{ marginTop: 0, fontWeight: 600 }}>Ações</h2>
-
-        <div style={gridStyle}>
-          {/* Card: Criar liga */}
-          <div style={cardStyle}>
-            <strong>Criar liga</strong>
-
-            <label style={labelStyle}>
-              <span>Nome</span>
-              <input
-                value={nomeLiga}
-                onChange={(e) => setNomeLiga(e.target.value)}
-                placeholder="Ex: Bolão da Firma"
-                style={inputStyle}
-              />
-            </label>
-
-            <label style={labelStyle}>
-              <span>Competição</span>
-              <select
-                value={competicaoId}
-                onChange={(e) =>
-                  setCompeticaoId(e.target.value ? Number(e.target.value) : "")
-                }
-                style={inputStyle}
-                disabled={loadingCompeticoes}
-              >
-                <option value="">Selecione</option>
-                {competicoes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label style={labelStyle}>
-              <span>Temporada</span>
-              <select
-                value={temporadaId}
-                onChange={(e) =>
-                  setTemporadaId(e.target.value ? Number(e.target.value) : "")
-                }
-                style={inputStyle}
-                disabled={competicaoId === "" || loadingTemporadas}
-              >
-                <option value="">
-                  {competicaoId === ""
-                    ? "Selecione uma competição primeiro"
-                    : loadingTemporadas
-                    ? "Carregando..."
-                    : "Selecione"}
-                </option>
-
-                {temporadas.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.ano}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <button
-              onClick={handleCriarLiga}
-              disabled={creating}
-              style={primaryBtnStyle(creating)}
-              type="button"
-            >
-              {creating ? "Criando..." : "Criar"}
-            </button>
-          </div>
-
-          {/* Card: Entrar por convite */}
-          <div style={cardStyle}>
-            <strong>Entrar por convite</strong>
-
-            <label style={labelStyle}>
-              <span>Código</span>
-              <input
-                value={codigoConvite}
-                onChange={(e) => setCodigoConvite(e.target.value)}
-                placeholder="Cole o código de convite"
-                style={inputStyle}
-              />
-            </label>
-
-            <button
-              onClick={handleEntrarLiga}
-              disabled={joining}
-              style={primaryBtnStyle(joining)}
-              type="button"
-            >
-              {joining ? "Entrando..." : "Entrar"}
-            </button>
-          </div>
-        </div>
-      </section>
-
-
-      {/* Lista */}
-      <section style={sectionStyle}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <h2 style={{ marginTop: 0, fontWeight: 600 }}>Suas ligas</h2>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 14 }}>Filtrar:</span>
-            <select
-              value={filtroStatus}
-              onChange={(e) => setFiltroStatus(e.target.value as "" | "ativa" | "encerrada")}
-              style={{ ...inputStyle, padding: "8px 10px" }}
-            >
-              <option value="">Todas</option>
-              <option value="ativa">Ativas</option>
-              <option value="encerrada">Encerradas</option>
-            </select>
-          </div>
-        </div>
-
-        {loading ? <p>Carregando...</p> : null}
-
-        {!loading && ligasFiltradas.length === 0 ? (
-          <p>
-            {filtroStatus === "ativa"
-              ? "Nenhuma liga ativa encontrada."
-              : filtroStatus === "encerrada"
-              ? "Nenhuma liga encerrada encontrada."
-              : "Você ainda não participa de nenhuma liga."}
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-16">
+      {/* Cabeçalho */}
+      <section className="relative overflow-hidden border-b border-white/5 bg-gradient-to-b from-slate-900 via-slate-900/80 to-slate-950 pt-8 pb-10 px-4 sm:px-6 lg:px-8">
+        <div className="absolute top-0 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-10 left-10 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="max-w-7xl mx-auto relative z-10 space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white">
+            Minhas Ligas
+          </h1>
+          <p className="text-sm sm:text-base text-slate-400 max-w-xl">
+            Crie uma liga nova, entre com um código de convite ou acompanhe as ligas de que você participa.
           </p>
-        ) : null}
+        </div>
+      </section>
 
-        {!loading && ligasFiltradas.length > 0 ? (
-          <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
-            {ligasFiltradas.map((liga) => {
-              const encerrada = liga.temporada_status === "finalizada";
-              return (
-                <Link
-                  key={liga.id}
-                  href={`/app/ligas/${liga.id}`}
-                  style={{
-                    ...cardStyle,
-                    textDecoration: "none",
-                    color: "inherit",
-                    opacity: encerrada ? 0.75 : 1,
-                    borderColor: encerrada ? "#ddd" : "#b7e3c5",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                    <strong style={{ fontSize: 15 }}>{liga.nome}</strong>
-                    <span style={encerrada ? badgeEncerradaStyle : badgeAtivaStyle}>
-                      {encerrada ? "Encerrada" : "Ativa"}
-                    </span>
-                  </div>
-
-                  <span style={{ fontSize: 13, opacity: 0.75 }}>
-                    {liga.competicao_nome ?? "Competição"} · {liga.temporada_ano ?? liga.temporada_id}
-                  </span>
-
-                  <span style={{ fontSize: 13, opacity: 0.7 }}>
-                    Código de convite: <code>{liga.codigo_convite}</code>
-                  </span>
-                </Link>
-              );
-            })}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
+        {err ? (
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300" role="alert">
+            {err}
           </div>
         ) : null}
-      </section>
-    </main>
+
+        {msg ? (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300" role="status" aria-live="polite">
+            {msg}
+          </div>
+        ) : null}
+
+        {/* Blocos de ação */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Bloco 1: Criar liga */}
+          <section className="bg-slate-900/80 border border-white/5 rounded-2xl p-5 sm:p-6 flex flex-col">
+            <div className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Nova liga</div>
+            <h2 className="text-lg font-bold text-white mt-1">Criar liga</h2>
+            <p className="text-sm text-slate-400 mt-1">Escolha a competição e a temporada e convide seus amigos.</p>
+
+            <form
+              className="mt-5 space-y-4 flex-1 flex flex-col"
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCriarLiga();
+              }}
+            >
+              <label className="block">
+                <span className={labelCls}>Nome da liga</span>
+                <input
+                  value={nomeLiga}
+                  onChange={(e) => setNomeLiga(e.target.value)}
+                  placeholder="Ex: Bolão da Firma"
+                  className={inputCls}
+                />
+              </label>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className={labelCls}>Competição</span>
+                  <select
+                    value={competicaoId}
+                    onChange={(e) => setCompeticaoId(e.target.value ? Number(e.target.value) : "")}
+                    className={inputCls}
+                    disabled={loadingCompeticoes}
+                  >
+                    <option value="">{loadingCompeticoes ? "Carregando..." : "Selecione"}</option>
+                    {competicoes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block">
+                  <span className={labelCls}>Temporada</span>
+                  <select
+                    value={temporadaId}
+                    onChange={(e) => setTemporadaId(e.target.value ? Number(e.target.value) : "")}
+                    className={inputCls}
+                    disabled={competicaoId === "" || loadingTemporadas}
+                  >
+                    <option value="">
+                      {competicaoId === ""
+                        ? "Escolha a competição"
+                        : loadingTemporadas
+                        ? "Carregando..."
+                        : "Selecione"}
+                    </option>
+                    {temporadasOrdenadas.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.ano}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex-1" />
+              <button type="submit" disabled={creating} className={primaryBtnCls} style={{ color: "#020617" }}>
+                {creating ? "Criando..." : "Criar liga"}
+              </button>
+            </form>
+          </section>
+
+          {/* Bloco 2: Entrar por código */}
+          <section className="bg-slate-900/80 border border-white/5 rounded-2xl p-5 sm:p-6 flex flex-col">
+            <div className="text-xs font-semibold text-amber-400 uppercase tracking-wider">Convite</div>
+            <h2 className="text-lg font-bold text-white mt-1">Entrar com código</h2>
+            <p className="text-sm text-slate-400 mt-1">Recebeu um código de um amigo? Cole aqui para entrar na liga.</p>
+
+            <form
+              className="mt-5 space-y-4 flex-1 flex flex-col"
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleEntrarLiga();
+              }}
+            >
+              <label className="block">
+                <span className={labelCls}>Código de convite</span>
+                <input
+                  value={codigoConvite}
+                  onChange={(e) => setCodigoConvite(e.target.value)}
+                  placeholder="Cole o código de convite"
+                  className={`${inputCls} font-mono tracking-wider`}
+                />
+              </label>
+
+              <div className="flex-1" />
+              <button type="submit" disabled={joining} className={secondaryBtnCls}>
+                {joining ? "Entrando..." : "Entrar na liga"}
+              </button>
+            </form>
+          </section>
+        </div>
+
+        {/* Bloco 3: Suas ligas */}
+        <section className="bg-slate-900/80 border border-white/5 rounded-2xl p-5 sm:p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-white">Suas ligas</h2>
+              <p className="text-sm text-slate-400 mt-1">Ligas de que você participa.</p>
+            </div>
+
+            <div className="inline-flex rounded-xl bg-slate-950/60 border border-white/10 p-1" role="tablist" aria-label="Filtrar ligas">
+              {filtros.map((f) => {
+                const ativo = filtroStatus === f.valor;
+                return (
+                  <button
+                    key={f.label}
+                    type="button"
+                    role="tab"
+                    aria-selected={ativo}
+                    onClick={() => setFiltroStatus(f.valor)}
+                    className={`px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                      ativo ? "bg-emerald-500/15 border border-emerald-500/30" : "border border-transparent hover:bg-white/5"
+                    }`}
+                    style={{ color: ativo ? "#34d399" : "#94a3b8" }}
+                  >
+                    {f.label} <span className="opacity-70">({loading ? "-" : f.total})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-6">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-32 rounded-2xl bg-slate-800/50 animate-pulse" />
+              ))}
+            </div>
+          ) : null}
+
+          {!loading && ligasFiltradas.length === 0 ? (
+            <div className="mt-6 rounded-2xl border border-dashed border-white/10 px-6 py-10 text-center">
+              <p className="text-sm font-semibold text-slate-300">
+                {filtroStatus === "ativa"
+                  ? "Nenhuma liga ativa no momento."
+                  : filtroStatus === "encerrada"
+                  ? "Nenhuma liga encerrada ainda."
+                  : "Você ainda não participa de nenhuma liga."}
+              </p>
+              {filtroStatus !== "encerrada" ? (
+                <p className="text-sm text-slate-500 mt-1">Crie uma liga ou entre com um código de convite acima.</p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {!loading && ligasFiltradas.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-6">
+              {ligasFiltradas.map((liga) => {
+                const encerrada = liga.temporada_status === "finalizada";
+                return (
+                  <Link
+                    key={liga.id}
+                    href={`/app/ligas/${liga.id}`}
+                    className={`group rounded-2xl border p-5 flex flex-col gap-3 transition-all ${
+                      encerrada
+                        ? "bg-slate-900/40 border-white/5 opacity-75 hover:opacity-100"
+                        : "bg-slate-950/60 border-white/10 hover:border-emerald-500/40 hover:-translate-y-0.5"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <strong className="text-base font-bold text-white leading-snug group-hover:text-emerald-300 transition-colors">
+                        {liga.nome}
+                      </strong>
+                      <span
+                        className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                          encerrada
+                            ? "bg-slate-800 text-slate-400 border-white/10"
+                            : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                        }`}
+                      >
+                        {!encerrada ? <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> : null}
+                        {encerrada ? "Encerrada" : "Ativa"}
+                      </span>
+                    </div>
+
+                    <span className="text-sm text-slate-400">
+                      {liga.competicao_nome ?? "Competição"} · {liga.temporada_ano ?? liga.temporada_id}
+                    </span>
+
+                    <div className="mt-auto pt-3 border-t border-white/5 flex items-center justify-between gap-2">
+                      <span className="text-xs text-slate-500">
+                        Código <code className="font-mono text-slate-300">{liga.codigo_convite}</code>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => copiarCodigo(e, liga.codigo_convite)}
+                        className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-white/10 hover:border-emerald-500/40 transition-colors"
+                        style={{ color: copiado === liga.codigo_convite ? "#34d399" : "#cbd5e1" }}
+                      >
+                        {copiado === liga.codigo_convite ? "Copiado" : "Copiar"}
+                      </button>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
+        </section>
+      </div>
+    </div>
   );
 }
+
+const labelCls = "block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5";
+
+const inputCls =
+  "w-full h-11 px-3.5 rounded-xl border border-white/10 bg-slate-950 text-slate-100 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-50 disabled:cursor-not-allowed transition";
+
+const primaryBtnCls =
+  "w-full h-11 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-sm font-bold shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.99]";
+
+const secondaryBtnCls =
+  "w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-amber-500/40 text-sm font-bold text-white transition-all active:scale-[0.99]";
 
 /** Extrator padrão pro FastAPI (evita "[object Object]") */
 function extractApiErrorMessage(e: any): string {
@@ -440,101 +507,3 @@ function extractApiErrorMessage(e: any): string {
 
   return e?.message || "Erro inesperado.";
 }
-
-function alertStyle(kind: "success" | "error"): React.CSSProperties {
-  const base: React.CSSProperties = {
-    border: "1px solid #ddd",
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 12,
-    marginBottom: 12,
-  };
-  return kind === "success"
-    ? { ...base, borderColor: "#b7e3c5" }
-    : { ...base, borderColor: "#f3c2c2" };
-}
-
-const sectionStyle: React.CSSProperties = {
-  border: "1px solid #ddd",
-  borderRadius: 12,
-  padding: 16,
-  marginTop: 18,
-};
-
-const gridStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-  gap: 12,
-  marginTop: 12,
-};
-
-const cardStyle: React.CSSProperties = {
-  border: "1px solid #ddd",
-  borderRadius: 12,
-  padding: 16,
-  display: "flex",
-  flexDirection: "column",
-  gap: 10,
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 6,
-};
-
-  const inputStyle: React.CSSProperties = {
-    padding: "10px 12px",
-    borderRadius: 10,
-    border: "1px solid var(--border)",
-    background: "var(--surface)",
-    color: "var(--foreground)",
-    outline: "none",
-    height: 42,
-  };
-
-const fieldStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 6,
-  marginTop: 10,
-};
-
-const actionCardStyle: React.CSSProperties = {
-  border: "1px solid #eee",
-  borderRadius: 12,
-  padding: 16,
-};
-
-function primaryBtnStyle(disabled: boolean): React.CSSProperties {
-  return {
-    padding: "10px 12px",
-    borderRadius: 10,
-    border: "1px solid #ddd",
-    background: disabled ? "var(--muted)" : "var(--surface)",
-    cursor: disabled ? "not-allowed" : "pointer",
-    fontWeight: 600,
-  };
-}
-
-const badgeAtivaStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  padding: "2px 10px",
-  borderRadius: 20,
-  background: "color-mix(in srgb, #22c55e 15%, transparent)",
-  color: "#16a34a",
-  border: "1px solid color-mix(in srgb, #22c55e 35%, transparent)",
-  whiteSpace: "nowrap",
-};
-
-const badgeEncerradaStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  padding: "2px 10px",
-  borderRadius: 20,
-  background: "color-mix(in srgb, #ef4444 15%, transparent)",
-  color: "#dc2626",
-  border: "1px solid color-mix(in srgb, #ef4444 35%, transparent)",
-  whiteSpace: "nowrap",
-};
