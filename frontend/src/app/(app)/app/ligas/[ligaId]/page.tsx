@@ -380,14 +380,22 @@ export default function LigaPage() {
                       <span className={`mt-2 text-sm font-bold ${b.destaque}`}>{b.acao} &rarr;</span>
                     </Link>
                   ))}
-              </div>
 
-              {/* Ações da liga */}
-              <section className="bg-slate-900/60 border border-white/5 rounded-2xl p-5 sm:p-6">
-                <h2 className="text-sm font-bold text-white">Ações da liga</h2>
+              {/* Ações da liga (bloco no mesmo padrão dos demais) */}
+              <section
+                className={`bg-slate-900/80 border border-white/5 rounded-2xl p-5 sm:p-6 flex flex-col gap-2 ${
+                  leaveOpen || deleteOpen ? "sm:col-span-2" : ""
+                }`}
+              >
+                <h2 className="text-lg font-bold text-white">Ações da liga</h2>
+                <p className="text-sm text-slate-400 flex-1">
+                  {meuPapel === "dono"
+                    ? "Saia da liga passando a posse para outro membro ou exclua a liga e todos os seus dados."
+                    : "Deixe de participar desta liga. Para voltar depois, basta entrar de novo com o código de convite."}
+                </p>
 
                 {!leaveOpen && !deleteOpen ? (
-                  <div className="flex flex-wrap gap-3 mt-4">
+                  <div className="flex flex-wrap gap-3 mt-2">
                     <button type="button" onClick={() => setLeaveOpen(true)} className={warnBtnCls} style={{ color: "#fbbf24" }}>
                       Sair da liga
                     </button>
@@ -477,6 +485,7 @@ export default function LigaPage() {
                   </div>
                 ) : null}
               </section>
+              </div>
             </div>
 
             {/* Lateral direita: membros (recolhível) */}
