@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import BackButton from "@/app/components/BackButton";
+import { getInfoRodadas } from "@/app/api/jogos";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
@@ -57,6 +59,8 @@ export default function LigaPage() {
   const canChangeRoles = meuPapel === "dono" || meuPapel === "admin_liga";
 
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [membrosOpen, setMembrosOpen] = useState(false);
+  const [rodadaAtual, setRodadaAtual] = useState(1);
 
   async function carregar() {
     setErr(null);
@@ -82,9 +86,13 @@ export default function LigaPage() {
       setNomeEdit(found.nome);
 
 
-      // 2) Carrega membros
-      const lista = await listarMembrosLiga(ligaId);
+      // 2) Carrega membros e rodada atual (para o atalho de palpites da rodada)
+      const [lista, info] = await Promise.all([
+        listarMembrosLiga(ligaId),
+        found.temporada_id ? getInfoRodadas(found.temporada_id).catch(() => null) : Promise.resolve(null),
+      ]);
       setMembros(lista);
+      setRodadaAtual(info?.rodada_atual || info?.default_rodada || 1);
     } catch (e: any) {
       setErr(extractApiErrorMessage(e));
     } finally {
@@ -192,398 +200,395 @@ export default function LigaPage() {
     return membros.filter((m) => m.usuario_id !== user.id);
   }, [membros, user]);
 
+  // dono primeiro, depois admins, depois membros (ordem alfabética dentro de cada grupo)
+  const membrosOrdenados = useMemo(() => {
+    const ordem: Record<LigaRole, number> = { dono: 0, admin_liga: 1, membro: 2 };
+    return [...membros].sort((a, b) => ordem[a.papel] - ordem[b.papel] || a.nome.localeCompare(b.nome));
+  }, [membros]);
+
+  // dono altera admin_liga e membro; admin_liga altera apenas membros
+  function podeAlterar(m: LigaMembroComUsuario) {
+    if (!canChangeRoles || m.usuario_id === user?.id || m.papel === "dono") return false;
+    if (meuPapel === "admin_liga") return m.papel === "membro";
+    return true;
+  }
+
+  const blocos: { href: string; titulo: string; descricao: string; acao: string; destaque: string; visivel: boolean }[] = [
+    {
+      href: `/app/ligas/${ligaId}/palpites`,
+      titulo: "Meus palpites",
+      descricao: "Crie, edite e acompanhe seus palpites por rodada.",
+      acao: "Palpitar",
+      destaque: "text-emerald-400",
+      visivel: true,
+    },
+    {
+      href: `/app/ligas/${ligaId}/rodadas/${rodadaAtual}`,
+      titulo: "Palpites da rodada",
+      descricao: "Compare os palpites dos adversários e a pontuação por jogo.",
+      acao: `Ver rodada ${rodadaAtual}`,
+      destaque: "text-sky-400",
+      visivel: true,
+    },
+    {
+      href: `/app/ligas/${ligaId}/ranking`,
+      titulo: "Ranking",
+      descricao: "Classificação geral e por rodada da liga.",
+      acao: "Ver ranking",
+      destaque: "text-amber-400",
+      visivel: true,
+    },
+    {
+      href: `/app/ligas/${ligaId}/graficos`,
+      titulo: "Gráficos",
+      descricao: "Sua evolução e comparações com os outros membros.",
+      acao: "Ver gráficos",
+      destaque: "text-violet-400",
+      visivel: true,
+    },
+    {
+      href: `/app/ligas/${ligaId}/pagamentos`,
+      titulo: "Pagamentos",
+      descricao: "Controle de mensalidades dos membros da liga.",
+      acao: "Abrir pagamentos",
+      destaque: "text-rose-400",
+      visivel: canManage,
+    },
+  ];
+
+  const encerrada = liga?.temporada_status === "finalizada";
+
   return (
-    <main style={{ padding: 24, maxWidth: 900, margin: "0 auto" }}>
-      {/* Header em card */}
-      <section style={sectionStyle}>
-        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-16">
+      {/* Cabeçalho */}
+      <section className="relative overflow-hidden border-b border-white/5 bg-gradient-to-b from-slate-900 via-slate-900/80 to-slate-950 pt-8 pb-10 px-4 sm:px-6 lg:px-8">
+        <div className="absolute top-0 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-10 left-10 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="max-w-7xl mx-auto relative z-10">
+          <div className="mb-4">
+            <BackButton fallbackHref="/app/ligas" />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
             {!editNomeOpen ? (
-              <h1 style={{ marginTop: 0, marginBottom: 0, fontWeight: 600 }}>{liga ? liga.nome : "Liga"}</h1>
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white">
+                {liga ? liga.nome : loading ? "Carregando..." : "Liga"}
+              </h1>
             ) : (
-              <input
-                value={nomeEdit}
-                onChange={(e) => setNomeEdit(e.target.value)}
-                style={{ ...inputStyle, maxWidth: 360 }}
-                placeholder="Nome da liga"
-              />
+              <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSalvarNome();
+                }}
+              >
+                <input
+                  value={nomeEdit}
+                  onChange={(e) => setNomeEdit(e.target.value)}
+                  className={`${inputCls} max-w-xs`}
+                  placeholder="Nome da liga"
+                  autoFocus
+                />
+                <button type="submit" disabled={savingNome} className={primaryBtnCls} style={{ color: "#020617" }}>
+                  {savingNome ? "Salvando..." : "Salvar"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditNomeOpen(false);
+                    setNomeEdit(liga?.nome ?? "");
+                  }}
+                  className={ghostBtnCls}
+                  style={{ color: "#cbd5e1" }}
+                >
+                  Cancelar
+                </button>
+              </form>
             )}
 
-            {meuPapel === "dono" ? (
-              !editNomeOpen ? (
-                <button
-                  onClick={() => setEditNomeOpen(true)}
-                  style={secondaryBtnStyle}
-                  type="button"
-                >
-                  Editar nome
-                </button>
-              ) : (
-                <>
-                  <button
-                    onClick={handleSalvarNome}
-                    disabled={savingNome}
-                    style={primaryBtnStyle(savingNome)}
-                    type="button"
-                  >
-                    {savingNome ? "Salvando..." : "Salvar"}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setEditNomeOpen(false);
-                      setNomeEdit(liga?.nome ?? "");
-                    }}
-                    style={secondaryBtnStyle}
-                    type="button"
-                  >
-                    Cancelar
-                  </button>
-                </>
-              )
+            {liga && !editNomeOpen ? (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                  encerrada ? "bg-slate-800 text-slate-400 border-white/10" : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                }`}
+              >
+                {!encerrada ? <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> : null}
+                {encerrada ? "Encerrada" : "Ativa"}
+              </span>
+            ) : null}
+
+            {meuPapel === "dono" && !editNomeOpen && liga ? (
+              <button type="button" onClick={() => setEditNomeOpen(true)} className={ghostBtnCls} style={{ color: "#cbd5e1" }}>
+                Editar nome
+              </button>
             ) : null}
           </div>
 
-
-          <Link href="/app/ligas" style={{ textDecoration: "none", fontWeight: 600 }}>
-            Voltar
-          </Link>
+          {liga ? (
+            <div className="flex flex-wrap gap-x-6 gap-y-2 mt-3 text-sm text-slate-400">
+              <span>
+                {liga.competicao_nome ?? "Competição"} · {liga.temporada_ano ?? liga.temporada_id}
+              </span>
+              <span>
+                Código de convite <code className="font-mono text-slate-200">{liga.codigo_convite}</code>
+              </span>
+              <span>
+                Seu papel <strong className="text-slate-200">{papelLabel(meuPapel)}</strong>
+              </span>
+            </div>
+          ) : null}
         </div>
-
-        <p style={{ marginTop: 8, marginBottom: 0 }}>
-          Detalhes da liga, membros e permissões.
-        </p>
       </section>
 
-      {err ? (
-        <div style={alertStyle("error")}>
-          <strong>Erro:</strong> {err}
-        </div>
-      ) : null}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
+        {err ? (
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300" role="alert">
+            {err}
+          </div>
+        ) : null}
 
-      {msg ? (
-        <div style={alertStyle("success")} role="status" aria-live="polite">
-          <strong>Ok:</strong> {msg}
-        </div>
-      ) : null}
+        {msg ? (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300" role="status" aria-live="polite">
+            {msg}
+          </div>
+        ) : null}
 
-      {loading ? <p style={{ marginTop: 16 }}>Carregando...</p> : null}
+        {loading ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-36 rounded-2xl bg-slate-800/50 animate-pulse" />
+            ))}
+          </div>
+        ) : null}
 
-      {!loading && liga ? (
-        <>
-          {/* Info da liga */}
-          <section style={sectionStyle}>
-            <h2 style={{ marginTop: 0, fontWeight: 600 }}>Informações</h2>
-
-            <div style={infoGrid}>
-              <div style={infoItem}>
-                <span style={infoLabel}>Temporada</span>
-                <span>#{liga.temporada_id}</span>
-              </div>
-
-              <div style={infoItem}>
-                <span style={infoLabel}>Código de convite</span>
-                <span>
-                  <code>{liga.codigo_convite}</code>
-                </span>
-              </div>
-
-              <div style={infoItem}>
-                <span style={infoLabel}>Seu papel</span>
-                <span>
-                  <strong>{meuPapel ?? "—"}</strong>
-                </span>
-              </div>
-            </div>
-          </section>
-
-          {/* Pagamentos (somente dono/admin_liga) */}
-          {canManage ? (
-            <section style={sectionStyle}>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  flexWrap: "wrap",
-                }}
-              >
-                <div>
-                  <h2 style={{ marginTop: 0, marginBottom: 4, fontWeight: 600 }}>Pagamentos</h2>
-                  <p style={{ margin: 0, opacity: 0.85 }}>
-                    Controle de mensalidades da liga
-                  </p>
-                </div>
-
-                <Link href={`/app/ligas/${ligaId}/pagamentos`} style={{ textDecoration: "none" }}>
-                  <button
-                    type="button"
-                    style={{
-                      padding: "10px 14px",
-                      borderRadius: 10,
-                      border: "1px solid #ddd",
-                      background: "var(--surface)",
-                      cursor: "pointer",
-                      fontWeight: 600,
-                    }}
-                  >
-                    Abrir pagamentos
-                  </button>
-                </Link>
-              </div>
-            </section>
-          ) : null}
-
-          {/* Meus Palpites */}
-          <section style={sectionStyle}>
-            <div style={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap"}}>
-              <div>
-                <h2 style={{marginTop: 0, marginBottom: 4, fontWeight: 600}}>Meus Palpites</h2>
-                <p style={{margin: 0, opacity: 0.85}}>
-                  Criar, editar e acompanhar seus palpites por rodada
-                </p>
-              </div>
-              <Link href={`/app/ligas/${ligaId}/palpites`} style={{ textDecoration: "none" }}>
-                <button type="button" style={{padding: "10px 14px", borderRadius: 10, border: "1px solid #ddd", background:"var(--surface)", cursor: "pointer", fontWeight: 600}}>
-                Ir para meus Palpites
-                </button>
-              </Link>            
-            </div>   
-          </section>
-
-          {/* Ranking */}    
-          <section style={sectionStyle}>
-            <div style={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap"}}>
-              <div>
-                <h2 style={{marginTop: 0, marginBottom: 4, fontWeight: 600}}>Ranking</h2>
-                <p style={{margin: 0, opacity: 0.85}}>
-                  Visualizar Ranking Geral e por Rodada
-                </p>
-              </div>
-              <Link href={`/app/ligas/${ligaId}/ranking`} style={{ textDecoration: "none" }}>
-                <button type="button" style={{padding: "10px 14px", borderRadius: 10, border: "1px solid #ddd", background:"var(--surface)", cursor: "pointer", fontWeight: 600}}>Ver ranking</button>
-              </Link>           
-            </div>   
-          </section>
-
-          {/* Palpites da Liga */}  
-          <section style={sectionStyle}>
-            <div style={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap"}}>
-              <div>
-                <h2 style={{marginTop: 0, marginBottom: 4, fontWeight: 600}}>Palpites da Liga</h2>
-                <p style={{margin: 0, opacity: 0.85}}>
-                  Compare palpites dos membros e veja a pontuação por jogo
-                </p>
-              </div>
-              <Link href={`/app/ligas/${ligaId}/rodadas/1`} style={{ textDecoration: "none" }}>
-                <button type="button" style={{padding: "10px 14px", borderRadius: 10, border: "1px solid #ddd", background:"var(--surface)", cursor: "pointer", fontWeight: 600}}>Ver palpites da rodada</button>
-              </Link>           
-            </div>   
-          </section>
-          
-          {/* Gráficos */}
-          <section style={sectionStyle}>
-            <div style={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap"}}>
-              <div>
-                <h2 style={{marginTop: 0, marginBottom: 4, fontWeight: 600}}>Gráficos</h2>
-                <p style={{margin: 0, opacity: 0.85}}>
-                  Visualize sua evolução e comparações na liga
-                </p>
-              </div>
-
-              <Link href={`/app/ligas/${ligaId}/graficos`} style={{ textDecoration: "none" }}>
-                <button
-                  type="button"
-                  style={{
-                    padding: "10px 14px",
-                    borderRadius: 10,
-                    border: "1px solid #ddd",
-                    background: "var(--surface)",
-                    cursor: "pointer",
-                    fontWeight: 600
-                  }}
-                >
-                  Ver gráficos
-                </button>
-              </Link>
-            </div>
-          </section>
-   
-
-          {/* Sair */}
-          <section style={{ ...sectionStyle, borderColor: "#f2ddb0" }}>
-            <h2 style={{ marginTop: 0 , fontWeight: 600}}>Sair da liga</h2>
-
-            {!leaveOpen ? (
-              <button onClick={() => setLeaveOpen(true)} style={secondaryBtnStyle} type="button">
-                Quero sair
-              </button>
-            ) : (
-              <div style={{ marginTop: 10 }}>
-                <div style={alertStyle("warn")}>
-                  <strong>Atenção:</strong>{" "}
-                  {meuPapel === "dono"
-                    ? "Como você é o dono, escolha um novo dono antes de sair."
-                    : "Tem certeza que deseja sair da liga?"}
-                </div>
-
-                {meuPapel === "dono" ? (
-                  <label style={{ ...labelStyle, maxWidth: 420 }}>
-                    <span>Novo dono</span>
-                    <select
-                      value={novoDonoId}
-                      onChange={(e) => setNovoDonoId(e.target.value ? Number(e.target.value) : "")}
-                      style={inputStyle}
+        {!loading && liga ? (
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
+            {/* Coluna principal */}
+            <div className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {blocos
+                  .filter((b) => b.visivel)
+                  .map((b) => (
+                    <Link
+                      key={b.titulo}
+                      href={b.href}
+                      className="group bg-slate-900/80 border border-white/5 rounded-2xl p-5 sm:p-6 flex flex-col gap-2 transition-all hover:border-emerald-500/40 hover:-translate-y-0.5"
                     >
-                      <option value="">Selecione</option>
-                      {candidatosNovoDono.map((m) => (
-                        <option key={m.usuario_id} value={m.usuario_id}>
-                          {m.nome} ({m.papel})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      <h2 className="text-lg font-bold text-white group-hover:text-emerald-300 transition-colors">{b.titulo}</h2>
+                      <p className="text-sm text-slate-400 flex-1">{b.descricao}</p>
+                      <span className={`mt-2 text-sm font-bold ${b.destaque}`}>{b.acao} &rarr;</span>
+                    </Link>
+                  ))}
+              </div>
+
+              {/* Ações da liga */}
+              <section className="bg-slate-900/60 border border-white/5 rounded-2xl p-5 sm:p-6">
+                <h2 className="text-sm font-bold text-white">Ações da liga</h2>
+
+                {!leaveOpen && !deleteOpen ? (
+                  <div className="flex flex-wrap gap-3 mt-4">
+                    <button type="button" onClick={() => setLeaveOpen(true)} className={warnBtnCls} style={{ color: "#fbbf24" }}>
+                      Sair da liga
+                    </button>
+                    {meuPapel === "dono" ? (
+                      <button type="button" onClick={() => setDeleteOpen(true)} className={dangerBtnCls} style={{ color: "#fb7185" }}>
+                        Excluir liga
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
 
-                <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-                  <button onClick={handleSair} style={primaryBtnStyle(false)} type="button">
-                    Confirmar
-                  </button>
-                  <button
-                    onClick={() => {
-                      setLeaveOpen(false);
-                      setNovoDonoId("");
-                    }}
-                    style={secondaryBtnStyle}
-                    type="button"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
+                {leaveOpen ? (
+                  <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
+                    <p className="text-sm text-amber-200">
+                      {meuPapel === "dono"
+                        ? "Como você é o dono, escolha um novo dono antes de sair."
+                        : "Tem certeza que deseja sair desta liga?"}
+                    </p>
 
-          {/* Excluir liga (apenas dono) */}
-          {meuPapel === "dono" && (
-            <section style={{ ...sectionStyle, borderColor: "#f2b0b0" }}>
-              <h2 style={{ marginTop: 0, fontWeight: 600 }}>
-                Excluir liga
-              </h2>
+                    {meuPapel === "dono" ? (
+                      candidatosNovoDono.length > 0 ? (
+                        <label className="block max-w-sm">
+                          <span className={labelCls}>Novo dono</span>
+                          <select
+                            value={novoDonoId}
+                            onChange={(e) => setNovoDonoId(e.target.value ? Number(e.target.value) : "")}
+                            className={inputCls}
+                          >
+                            <option value="">Selecione</option>
+                            {candidatosNovoDono.map((m) => (
+                              <option key={m.usuario_id} value={m.usuario_id}>
+                                {m.nome} ({papelLabel(m.papel)})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : (
+                        <p className="text-sm text-slate-300">
+                          Você é o único membro. Para encerrar a liga, use a opção Excluir liga.
+                        </p>
+                      )
+                    ) : null}
 
-              {!deleteOpen ? (
-                <button
-                  onClick={() => setDeleteOpen(true)}
-                  style={{
-                    ...secondaryBtnStyle,
-                    borderColor: "#e57373",
-                  }}
-                  type="button"
-                >
-                  Deletar liga
-                </button>
-              ) : (
-                <div style={{ marginTop: 10 }}>
-                  <div style={alertStyle("error")}>
-                    <strong>Atenção:</strong>{" "}
-                    Esta ação é <strong>irreversível</strong>.  
-                    Todos os dados da liga serão apagados permanentemente.
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={handleSair}
+                        disabled={meuPapel === "dono" && candidatosNovoDono.length === 0}
+                        className="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-sm font-bold transition-colors"
+                        style={{ color: "#020617" }}
+                      >
+                        Confirmar saída
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLeaveOpen(false);
+                          setNovoDonoId("");
+                        }}
+                        className={ghostBtnCls}
+                        style={{ color: "#cbd5e1" }}
+                      >
+                        Cancelar
+                      </button>
+                    </div>
                   </div>
+                ) : null}
 
-                  <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-                    <button
-                      onClick={handleExcluirLiga}
-                      style={{
-                        ...primaryBtnStyle(false),
-                        borderColor: "#d32f2f",
-                        color: "var(--danger-foreground)",
-                        background: "#d32f2f",
-                      }}
-                      type="button"
-                    >
-                      Confirmar exclusão
-                    </button>
-
-                    <button
-                      onClick={() => setDeleteOpen(false)}
-                      style={secondaryBtnStyle}
-                      type="button"
-                    >
-                      Cancelar
-                    </button>
+                {deleteOpen && meuPapel === "dono" ? (
+                  <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 space-y-3">
+                    <p className="text-sm text-rose-200">
+                      Esta ação é <strong>irreversível</strong>. Todos os dados da liga, palpites e rankings serão apagados.
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={handleExcluirLiga}
+                        className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold transition-colors"
+                        style={{ color: "#ffffff" }}
+                      >
+                        Confirmar exclusão
+                      </button>
+                      <button type="button" onClick={() => setDeleteOpen(false)} className={ghostBtnCls} style={{ color: "#cbd5e1" }}>
+                        Cancelar
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Membros */}
-          <section style={sectionStyle}>
-            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-              <h2 style={{ marginTop: 0 , fontWeight: 600}}>Membros</h2>
-              <span style={{ fontSize: 14, opacity: 0.8 }}>{membros.length} membro(s)</span>
+                ) : null}
+              </section>
             </div>
 
-            {membros.length === 0 ? <p>Nenhum membro encontrado.</p> : null}
+            {/* Lateral direita: membros (recolhível) */}
+            <aside className="lg:sticky lg:top-24">
+              <section className="bg-slate-900/60 border border-white/5 rounded-2xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setMembrosOpen(!membrosOpen)}
+                  aria-expanded={membrosOpen}
+                  className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-white/5 transition-colors"
+                >
+                  <div>
+                    <h3 className="text-sm font-bold text-white">Membros</h3>
+                    <p className="text-xs text-slate-400">
+                      {membros.length} {membros.length === 1 ? "participante" : "participantes"}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-emerald-400">{membrosOpen ? "Recolher" : "Visualizar"}</span>
+                </button>
 
-            {membros.length > 0 ? (
-              <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-                {membros.map((m) => {
-                  const isMe = user?.id === m.usuario_id;
+                {membrosOpen ? (
+                  <ul className="border-t border-white/5 divide-y divide-white/5 max-h-[60vh] overflow-y-auto">
+                    {membrosOrdenados.length === 0 ? (
+                      <li className="px-5 py-4 text-sm text-slate-400">Nenhum membro encontrado.</li>
+                    ) : null}
 
-                  return (
-                    <div key={m.id} style={memberCard}>
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                        <div>
-                          <strong>{m.nome}</strong>{" "}
-                          {isMe ? <span style={{ opacity: 0.75 }}>(você)</span> : null}
-                          <div style={{ fontSize: 14, opacity: 0.85 }}>
-                            Papel: <code>{m.papel}</code>
+                    {membrosOrdenados.map((m) => {
+                      const isMe = user?.id === m.usuario_id;
+                      const editavel = podeAlterar(m);
+                      const removivel = canManage && !isMe && m.papel !== "dono" && (meuPapel === "dono" || m.papel === "membro");
+
+                      return (
+                        <li key={m.id} className="px-5 py-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-slate-100 truncate">
+                              {m.nome}
+                              {isMe ? <span className="text-slate-500 font-normal"> (você)</span> : null}
+                            </span>
+                            {!editavel ? <span className={papelBadgeCls(m.papel)}>{papelLabel(m.papel)}</span> : null}
                           </div>
-                        </div>
 
-                        {/* Ações: somente se pode gerenciar */}
-                        {canManage ? (
-                          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                            {/* Alterar papel (backend bloqueia: não pode virar dono, não pode alterar a si mesmo, admin não mexe em admin/dono) */}
-                            {canChangeRoles && !isMe ? (
-                              <select
-                                value={m.papel}
-                                onChange={(e) =>
-                                  handleAlterarPapel(
-                                    m.usuario_id,
-                                    e.target.value as Exclude<LigaRole, "dono">
-                                  )
-                                }
-                                style={{ ...inputStyle, padding: "8px 10px" }}
-                                disabled={m.papel === "dono"}
-                                title={m.papel === "dono" ? "Não é possível alterar o dono por aqui" : ""}
-                              >
-                                <option value="membro">membro</option>
-                                <option value="admin_liga">admin_liga</option>
-                              </select>
-                            ) : null}
-
-                            {/* Remover (não remover a si mesmo) */}
-                            {!isMe ? (
-                              <button onClick={() => handleRemover(m.usuario_id)} style={dangerBtnStyle} type="button">
-                                Remover
-                              </button>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : null}
-          </section>
-        </>
-      ) : null}
-    </main>
+                          {editavel || removivel ? (
+                            <div className="flex items-center gap-2">
+                              {editavel ? (
+                                <select
+                                  value={m.papel}
+                                  onChange={(e) => handleAlterarPapel(m.usuario_id, e.target.value as Exclude<LigaRole, "dono">)}
+                                  className="flex-1 h-8 px-2 rounded-lg border border-white/10 text-xs outline-none focus:ring-2 focus:ring-emerald-500/40"
+                                  aria-label={`Papel de ${m.nome}`}
+                                >
+                                  <option value="membro">Membro</option>
+                                  <option value="admin_liga">Admin da liga</option>
+                                </select>
+                              ) : null}
+                              {removivel ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (window.confirm(`Remover ${m.nome} da liga?`)) handleRemover(m.usuario_id);
+                                  }}
+                                  className="h-8 px-2.5 rounded-lg border border-rose-500/30 hover:bg-rose-500/10 text-xs font-semibold transition-colors"
+                                  style={{ color: "#fb7185" }}
+                                >
+                                  Remover
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </section>
+            </aside>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
+
+function papelLabel(papel: LigaRole | null): string {
+  if (papel === "dono") return "Dono";
+  if (papel === "admin_liga") return "Admin da liga";
+  if (papel === "membro") return "Membro";
+  return "-";
+}
+
+function papelBadgeCls(papel: LigaRole): string {
+  const base = "shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold border";
+  if (papel === "dono") return `${base} bg-amber-500/10 text-amber-400 border-amber-500/20`;
+  if (papel === "admin_liga") return `${base} bg-sky-500/10 text-sky-400 border-sky-500/20`;
+  return `${base} bg-slate-800 text-slate-400 border-white/10`;
+}
+
+const labelCls = "block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5";
+
+const inputCls =
+  "w-full h-10 px-3.5 rounded-xl border border-white/10 bg-slate-950 text-slate-100 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-emerald-500/40 transition";
+
+const primaryBtnCls =
+  "h-10 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-sm font-bold transition-all";
+
+const ghostBtnCls =
+  "h-10 px-4 rounded-xl bg-slate-900/80 border border-white/10 hover:border-white/20 hover:bg-slate-800 text-sm font-semibold transition-colors";
+
+const warnBtnCls =
+  "h-10 px-4 rounded-xl bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 text-sm font-semibold transition-colors";
+
+const dangerBtnCls =
+  "h-10 px-4 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 text-sm font-semibold transition-colors";
 
 /** Evita "[object Object]" com FastAPI */
 function extractApiErrorMessage(e: any): string {
@@ -606,94 +611,3 @@ function extractApiErrorMessage(e: any): string {
 
   return e?.message || "Erro inesperado.";
 }
-
-function alertStyle(kind: "success" | "error" | "warn"): React.CSSProperties {
-  const base: React.CSSProperties = {
-    border: "1px solid #ddd",
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 12,
-    marginBottom: 12,
-  };
-  if (kind === "success") return { ...base, borderColor: "#b7e3c5" };
-  if (kind === "error") return { ...base, borderColor: "#f3c2c2" };
-  return { ...base, borderColor: "#f2ddb0" };
-}
-
-const sectionStyle: React.CSSProperties = {
-  border: "1px solid #ddd",
-  borderRadius: 12,
-  padding: 16,
-  marginTop: 18,
-};
-
-const infoGrid: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-  gap: 12,
-  marginTop: 12,
-};
-
-const infoItem: React.CSSProperties = {
-  border: "1px solid #eee",
-  borderRadius: 12,
-  padding: 12,
-  display: "flex",
-  flexDirection: "column",
-  gap: 6,
-};
-
-const infoLabel: React.CSSProperties = {
-  fontSize: 13,
-  opacity: 0.7,
-};
-
-const memberCard: React.CSSProperties = {
-  border: "1px solid #eee",
-  borderRadius: 12,
-  padding: 12,
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 6,
-};
-
-  const inputStyle: React.CSSProperties = {
-    padding: "10px 12px",
-    borderRadius: 10,
-    border: "1px solid var(--border)",
-    background: "var(--surface)",
-    color: "var(--foreground)",
-    outline: "none",
-    height: 42,
-  };
-
-const secondaryBtnStyle: React.CSSProperties = {
-  padding: "10px 12px",
-  borderRadius: 10,
-  border: "1px solid #ddd",
-  background: "var(--surface)",
-  cursor: "pointer",
-};
-
-function primaryBtnStyle(disabled: boolean): React.CSSProperties {
-  return {
-    padding: "10px 12px",
-    borderRadius: 10,
-    border: "1px solid #ddd",
-    background: disabled ? "var(--muted)" : "var(--surface)",
-    cursor: disabled ? "not-allowed" : "pointer",
-    fontWeight: 600,
-  };
-}
-
-const dangerBtnStyle: React.CSSProperties = {
-  padding: "8px 10px",
-  borderRadius: 10,
-  border: "1px solid #f3c2c2",
-  background: "var(--surface)",
-  cursor: "pointer",
-  fontWeight: 600,
-};
